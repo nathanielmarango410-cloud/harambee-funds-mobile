@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'momentum_widgets.dart';
+import 'reminder_scheduler.dart';
 
 void main() => runApp(const HarambeeApp());
 
@@ -196,10 +197,18 @@ class _PortalPageState extends State<PortalPage> {
 
   void _remindPledge(Pledge p) {
     final cp = _camps.firstWhere((c) => c.title == p.camp, orElse: () => _camps.first);
-    final clean = p.phone.replaceAll(RegExp(r'[^0-9]'), '');
-    final waPh = clean.startsWith('254') ? clean : '254${clean.replaceFirst(RegExp(r'^0'), '')}';
-    final msg = '*HARAMBEE PLEDGE REMINDER*\nJambo ${p.name}, warm greetings from *${cp.sub}*!\n• *Pledged:* KES ${p.amt.toStringAsFixed(0)}\n• *Remaining Balance:* KES ${p.rem.toStringAsFixed(0)}\n• *Pay Via:* ${cp.payTarget}';
-    launchUrl(Uri.https('wa.me', '/$waPh', {'text': msg}), mode: LaunchMode.externalApplication);
+    SmartReminderEngine.sendSmartWhatsApp(
+      memberName: p.name,
+      phone: p.phone,
+      campTitle: p.camp,
+      campSub: cp.sub,
+      payTarget: cp.payTarget,
+      pledged: p.amt,
+      remaining: p.rem,
+      goalRemaining: (cp.goal - cp.raised).clamp(0, cp.goal),
+      streakCount: p.streakCount,
+      defaulted: p.defaulted,
+    );
   }
 
   void _recordPayout() {
@@ -374,7 +383,7 @@ class _PortalPageState extends State<PortalPage> {
                 ),
               ),
             ),
-            SwitchListTile(title: const Text('Mask Member Phone Numbers'), value: _maskContacts, onChanged: (v) => setState(() => _maskContacts = v)),
+            const PeakWindowBanner(), SwitchListTile(title: const Text('Mask Member Phone Numbers'), value: _maskContacts, onChanged: (v) => setState(() => _maskContacts = v)),
             const Text('Member Pledges & Smart Streaks', style: TextStyle(fontWeight: FontWeight.bold, color: kNavy, fontSize: 15)),
             for (final p in _pledges)
               ListTile(
@@ -386,7 +395,7 @@ class _PortalPageState extends State<PortalPage> {
                 ),
                 subtitle: Text('Pledged: KES ${p.amt.toStringAsFixed(0)} • Balance: KES ${p.rem.toStringAsFixed(0)}'),
                 trailing: p.rem > 0
-                    ? OutlinedButton(onPressed: () => _remindPledge(p), child: const Text('Remind'))
+                    ? OutlinedButton(onPressed: () => _remindPledge(p), child: const Text('Smart Remind'))
                     : const Text('PAID', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
               ),
             const Divider(),
